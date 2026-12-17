@@ -1,0 +1,32 @@
+title: Machine Speed Login Burst Against the Portal Admin Area
+id: e4e07267-736c-4e45-be34-635fa7673a94
+name: portal_admin_login_post
+status: experimental
+description: Detects login form submissions to the Mizan Pay admin area arriving faster than any human could type them, consistent with the automated password guessing ARTEX ran through the Application Gateway.
+author: nadia-kerr
+logsource:
+  product: azure
+  service: application_gateway
+falsepositives:
+  - A load test or penetration test against the admin login form
+# Blind spots: a guessing run slowed below the threshold is missed, because speed is
+# the attacker's choice. The gateway log holds no login outcome, so a successful
+# guess looks like any other attempt.
+
+detection:
+  selection:
+    mizan.agw_category: 'ApplicationGatewayAccessLog'
+    http.request.method: 'POST'
+    url.path|re|i: '^/admin(/.*)?$'
+  condition: selection
+---
+title: Login Burst Against the Portal Admin Area
+id: 74b5d94e-45d3-4480-a970-0b4868be4fc4
+status: experimental
+correlation:
+  type: event_count
+  rules:
+    - portal_admin_login_post
+  timespan: 1m
+  condition:
+    gte: 20
