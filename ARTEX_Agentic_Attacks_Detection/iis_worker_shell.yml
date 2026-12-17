@@ -1,0 +1,21 @@
+title: IIS Worker Process Spawns a Command Interpreter
+id: 8a9e3311-aaa3-4b07-9caf-d991d935c52c
+status: experimental
+description: Detects w3wp.exe starting cmd.exe or PowerShell, consistent with the web shells ARTEX dropped on the Mizan Pay portal and used as its hands on web01.
+author: nadia-kerr
+logsource:
+  product: windows
+  category: process_creation
+falsepositives:
+  - A maintenance or deployment script that an administrator runs through the application pool
+# Blind spots: a web shell that runs code inside w3wp.exe without starting a process,
+# or that starts a program other than an interpreter (certutil, rundll32, a dropped
+# executable), does not alert. Writing a script file into the web root is not covered.
+detection:
+  selection_parent:
+    process.parent.name|re|i: '^w3wp\.exe$'
+  selection_child_name:
+    process.name|re|i: '^(cmd|powershell|pwsh|powershell_ise|wscript|cscript|mshta)\.exe$'
+  selection_child_pe:
+    process.pe.original_file_name|re|i: '^(cmd\.exe|powershell\.exe|pwsh\.dll|wscript\.exe|cscript\.exe|mshta\.exe)$'
+  condition: selection_parent and 1 of selection_child_*
