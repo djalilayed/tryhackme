@@ -1,0 +1,19 @@
+title: SQL Injection Through the Transfer Tracking Page
+id: c58ef748-9fba-4fd3-86fd-283693482c29
+status: experimental
+description: Detects requests to /Track.aspx on the Mizan Pay portal whose ref parameter is not a genuine transfer reference, consistent with the SQL injection ARTEX used as a command channel against the portal database.
+author: nadia-kerr
+logsource:
+  product: windows
+  category: webserver
+falsepositives:
+  - A tracking lookup with a mistyped or partial reference
+  - The QA release smoke test, whose injection canaries are expected to alert
+# Blind spots: IIS logs no request bodies, headers or cookies, so an injection sent
+# in a POST field or a cookie is invisible here. The rule covers one page only.
+detection:
+  selection_page:
+    url.path|re|i: '/track\.aspx$'
+  filter_genuine_ref:
+    url.query|re: '^ref=(TX[0-9]{8}|MC[0-9]{6})$'
+  condition: selection_page and not filter_genuine_ref
