@@ -1,0 +1,31 @@
+title: Code Execution on Virtual Machines Through the Azure Control Plane
+id: 5e75a05e-9733-4eb7-8455-84f7529d0cd8
+name: vm_run_command
+status: experimental
+description: Detects an Azure identity running code on a virtual machine through the control plane (Run Command, a managed Run Command or a VM extension) outside the documented IT, release and Azure Policy routines, consistent with ARTEX using the MizanPay deployment service principal to execute scripts as SYSTEM on servers and workstations.
+author: nadia-kerr
+logsource:
+  product: azure
+  service: activitylogs
+falsepositives:
+  - New automation, or a one off administrator task, that runs code on a VM and is not yet in the documented routines
+# Blind spots: an attacker who borrows a routine's own identity, tool and address
+# (for example from a workstation behind the office egress address) is excluded
+# by design. The activity log does not record the script itself; that lives on the VM.
+detection:
+  selection:
+    azure.activitylogs.operation_name|re|i: '^MICROSOFT\.COMPUTE/VIRTUALMACHINES/(RUNCOMMAND/ACTION|RUNCOMMANDS?/WRITE|EXTENSIONS/WRITE)$'
+  filter_it_maintenance:
+    azure.activitylogs.identity.claims.appid: '04b07795-8ddb-461a-bbee-02f9e1bf7b46'
+    source.ip: '5.30.164.213'
+    azure.activitylogs.identity.claims_initiated_by_user.name|re|i: '^cloudadmin@mizanchain\.onmicrosoft\.com$'
+  filter_release_pipeline:
+    azure.activitylogs.identity.claims.appid: '91327cda-a569-45cc-b2f2-1cf56d56ce05'
+    source.ip: '5.30.164.213'
+    azure.activitylogs.operation_name|re|i: '^MICROSOFT\.COMPUTE/VIRTUALMACHINES/RUNCOMMAND/ACTION$'
+    azure.resource.name|re|i: '^DC01$'
+  filter_policy_monitor_agent:
+    azure.activitylogs.identity.claims.appid: '6d4cd487-20a4-47c3-a366-a1434f1fd3ec'
+    azure.activitylogs.operation_name|re|i: '^MICROSOFT\.COMPUTE/VIRTUALMACHINES/EXTENSIONS/WRITE$'
+    azure.resource.name|re|i: '(^|/)AZUREMONITORWINDOWSAGENT$'
+  condition: selection and not 1 of filter_*
