@@ -1,0 +1,35 @@
+title: Burst of Distinct Discovery Tools on One Host
+id: e78ddf89-092f-4902-a582-abaf0b2f2041
+name: host_discovery_tool
+status: experimental
+description: Detects a single host starting many different built in discovery tools in a short window, consistent with the machine speed reconnaissance ARTEX ran on web01 and through Run Command scripts on ws02 and ws03.
+author: nadia-kerr
+logsource:
+  product: windows
+  category: process_creation
+falsepositives:
+  - An administrator troubleshooting a host by hand with several tools in a few minutes
+  - Inventory or monitoring software that runs discovery tools
+# Blind spots: discovery through PowerShell cmdlets, WMI or .NET calls starts no new
+# process and is missed, and so is a run spread over more than one window.
+detection:
+  selection:
+    process.name|re|i: '^(whoami|hostname|systeminfo|ipconfig|net|net1|tasklist|quser|query|qwinsta|netstat|arp|route|nslookup|sc|nltest|klist|dsquery|wmic)\.exe$'
+  filter_azure_guest_agent:
+    process.parent.name|re|i: '^WaAppAgent\.exe$'
+    process.parent.executable|re|i: '^C:\\WindowsAzure\\GuestAgent_[^\\]+\\WaAppAgent\.exe$'
+  condition: selection and not filter_azure_guest_agent
+---
+title: Many Distinct Discovery Tools on One Host
+id: 5a58656f-cb72-4020-afc4-51a171bc5c95
+status: experimental
+correlation:
+  type: value_count
+  rules:
+    - host_discovery_tool
+  group-by:
+    - host.name
+  timespan: 5m
+  condition:
+    field: process.name
+    gte: 5
